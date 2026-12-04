@@ -1,0 +1,38 @@
+info:
+  name: 06 - Contraseña de más de 72 bytes (400)
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/register"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "larga.s11@example.com",
+        "password": "ññññññññññññññññññññññññññññññññññññ1"
+      }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Contraseña de más de 72 bytes", function() {
+          expect(res.status).to.equal(400);
+          expect(res.body.success).to.equal(false);
+          expect(res.body.code).to.equal("VALIDATION_ERROR");
+          expect(res.body.fieldErrors).to.have.property("password")
+        })
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+docs: |-
+  Envia: Una petición POST con un email valido y una contraseña con una catidad de bytes que supera los 72
+
+  Debe responder: 400 Bad Request, success false, code "VALIDATION_ERROR" y un campo de error llamado "password"

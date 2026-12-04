@@ -1,0 +1,39 @@
+info:
+  name: 01 - Registro válido (202)
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/register"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "Laura.S11@Example.com",
+        "password": "Clave2026segura"
+      }
+
+runtime:
+  scripts:
+    - type: after-response
+      code: bru.setVar("registerMessage", res.body.message);
+    - type: tests
+      code: |-
+        test("Registro Valido (Accepted)", function(){
+          expect(res.status).to.equal(202);
+          expect(res.body.success).to.equal(true);
+          expect(res.body.message).to.equal("Si el correo puede registrarse, recibirá un enlace de verificación. Revise su bandeja de entrada.")
+        })
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+docs: |-
+  Envia: una petición GET con un JSON para realizar el registro del usuario
+
+  Debe responder: 202 Accepted, con success true
