@@ -10,6 +10,8 @@ const REQUIRED_VARS = [
   "PG_PASSWORD",
   "MONGO_URI",
   "CLIENT_URL",
+  "RESEND_API_KEY",
+  "MAIL_FROM",
 ];
 const missingVars = REQUIRED_VARS.filter((name) => !process.env[name]);
 
@@ -31,6 +33,59 @@ const toInt = (value, fallback) => {
 
 const nodeEnv = process.env.NODE_ENV || "development";
 
+// 1b. Formato de las variables de correo (Sesión 12). Nunca se imprime el VALOR de
+//     la API key: si el mensaje la mostrara, quedaría guardada en los logs.
+const configErrors = [];
+const resendApiKey = process.env.RESEND_API_KEY.trim();
+const mailFrom = process.env.MAIL_FROM.trim();
+const rawClientUrl = process.env.CLIENT_URL.trim();
+
+if (!/^re_[A-Za-z0-9_]{10,}$/.test(resendApiKey)) {
+  configErrors.push(
+    'RESEND_API_KEY debe empezar por "re_" y no tener espacios (cópiela de Resend → API Keys).',
+  );
+}
+
+// Remitente: "correo@dominio.com" o "Nombre <correo@dominio.com>" (sin caracteres de control)
+const MAIL_FROM_REGEX =
+  /^(?:[^\x00-\x1F\x7F<>",:;\\]+\s<[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>|[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+)$/;
+if (!MAIL_FROM_REGEX.test(mailFrom)) {
+  configErrors.push(
+    'MAIL_FROM debe ser "correo@dominio.com" o "Nombre <correo@dominio.com>".',
+  );
+}
+
+// CLIENT_URL es origen CORS y base de los enlaces de correo: solo origen http(s) sin ruta ni credenciales
+let clientOrigin = "";
+try {
+  const parsedUrl = new URL(rawClientUrl);
+  const validProtocol =
+    nodeEnv === "production"
+      ? parsedUrl.protocol === "https:"
+      : parsedUrl.protocol === "http:" || parsedUrl.protocol === "https:";
+  const cleanOrigin =
+    !parsedUrl.username &&
+    !parsedUrl.password &&
+    parsedUrl.pathname === "/" &&
+    !parsedUrl.search &&
+    !parsedUrl.hash;
+  if (!validProtocol || !cleanOrigin) throw new Error("url");
+  clientOrigin = parsedUrl.origin;
+} catch {
+  configErrors.push(
+    nodeEnv === "production"
+      ? "CLIENT_URL en producción debe ser un origen https:// sin ruta ni credenciales."
+      : "CLIENT_URL debe ser un origen http:// o https:// válido sin ruta (ej. http://localhost:5173).",
+  );
+}
+
+if (configErrors.length > 0) {
+  configErrors.forEach((message) =>
+    console.error(`❌ [ADSO CONFIG] ${message}`),
+  );
+  process.exit(1);
+}
+
 // 3. Objeto de configuración único e inmutable para toda la aplicación
 export const config = Object.freeze({
   port: toInt(process.env.PORT, 3000),
@@ -45,7 +100,13 @@ export const config = Object.freeze({
     process.env.ENABLE_DEV_ROUTES === "true",
 
   // Único origen autorizado por CORS (el frontend React de la Semana 4)
-  clientUrl: process.env.CLIENT_URL,
+  clientUrl: clientOrigin,
+
+  mail: {
+    apiKey: resendApiKey,
+    from: mailFrom,
+    appName: "Plataforma ADSO",
+  },
 
   // PostgreSQL Pool Config
   postgres: {
