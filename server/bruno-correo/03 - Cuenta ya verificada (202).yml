@@ -1,0 +1,47 @@
+info:
+  name: 03 - Cuenta ya verificada (202)
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/register"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "delivered+verificada.s12@resend.dev",
+        "password": "IntentoDeTercero2026"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Cuenta ya verificada (200 Accepted)", function () {
+            expect(res.status).to.equal(202);
+            expect(res.body.success).to.equal(true);
+            expect(res.body).to.not.have.property("data");
+            expect(res.body.message).to.equal(bru.getVar("registerMessage"))
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+docs: |-
+  Envía: una petición de registro con un correo que ya exista en PostgreSQL y tenga id_verified = true.
+
+  Debe responder: 202 Accepted, con el mismo mensaje genérico de la Sesión 11.
+
+  En la consola: debe aparecer \[mail\] account-exists enviado (id ...).
+
+  En Resend: debe aparecer un correo Delivered con la etiqueta category: account-exists.
+
+  En psql: el usuario debe conservar is_verified = true, sin cambios en su contraseña ni nuevos tokens.
+
+  Demuestra: que una cuenta verificada no puede modificarse mediante un nuevo registro y que su propietario recibe un aviso.
